@@ -4,7 +4,7 @@ from asyncio.subprocess import PIPE
 from logging import getLogger
 from queue import Empty, Queue
 from threading import Event, RLock, Thread
-from typing import Any, Callable, Coroutine, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from platypush.context import get_or_create_event_loop
 from platypush.utils import is_debug_enabled
@@ -67,7 +67,6 @@ class AudioConverter(Thread, ABC):
         super().__init__(*args, **kwargs)
 
         self._ffmpeg_bin = ffmpeg_bin
-        self._ffmpeg_task: Optional[Coroutine] = None
         self._sample_rate = sample_rate
         self._channels = channels
         self._chunk_size = chunk_size
@@ -103,7 +102,7 @@ class AudioConverter(Thread, ABC):
         self.stop()
 
     def _check_ffmpeg(self):
-        if self.terminated:
+        if self.terminated or self.should_stop:
             raise AssertionError('The ffmpeg process has already terminated')
 
     @property
@@ -197,38 +196,65 @@ class AudioConverter(Thread, ABC):
             *self._output_target_args,
         )
 
-        self.ffmpeg = await asyncio.create_subprocess_exec(
-            *ffmpeg_args,
-            stdin=self._converter_stdin,
-            stdout=PIPE,
-        )
+        ffmpeg = None
+        proxy_error = None
 
-        self.logger.info('Running ffmpeg: %s', ' '.join(ffmpeg_args))
+        try:
+            self.ffmpeg = ffmpeg = await asyncio.create_subprocess_exec(
+                *ffmpeg_args,
+                stdin=self._converter_stdin,
+                stdout=PIPE,
+            )
 
-        while self._loop and self.ffmpeg and not self.should_stop:
-            self._check_ffmpeg()
-            if not (self.ffmpeg and self.ffmpeg.stdout):
-                raise AssertionError('The stdout is closed for the ffmpeg process')
-
+            self.logger.info('Running ffmpeg: %s', ' '.join(ffmpeg_args))
             self._ffmpeg_terminated.clear()
 
-            try:
-                reader = asyncio.create_task(self.ffmpeg.stdout.read(self._chunk_size))
-                data = await asyncio.wait_for(reader, timeout)
-                if data == b'':
+            while self._loop and self.ffmpeg and not self.should_stop:
+                if not (self.ffmpeg and self.ffmpeg.stdout):
+                    raise AssertionError('The stdout is closed for the ffmpeg process')
+
+                try:
+                    reader = asyncio.create_task(
+                        self.ffmpeg.stdout.read(self._chunk_size)
+                    )
+                    data = await asyncio.wait_for(reader, timeout)
+                    if data == b'':
+                        break
+
+                    self._out_queue.put(data)
+                except asyncio.TimeoutError:
+                    pass
+                except Exception as e:
+                    proxy_error = e
+                    self.logger.warning('Audio proxy error: %s', e)
                     break
 
-                self._out_queue.put(data)
-            except asyncio.TimeoutError:
-                pass
-            except Exception as e:
-                self.logger.warning('Audio proxy error: %s', e)
-                break
+            if ffmpeg.returncode is None:
+                if self.should_stop or proxy_error:
+                    self._kill_ffmpeg(ffmpeg)
 
-        if self.ffmpeg and self.ffmpeg.returncode is None and not self.should_stop:
-            await self.ffmpeg.wait()
+                await ffmpeg.wait()
+        finally:
+            if ffmpeg and ffmpeg.returncode is None:
+                self._kill_ffmpeg(ffmpeg)
+                try:
+                    await ffmpeg.wait()
+                except Exception as e:
+                    self.logger.warning('Error while waiting for ffmpeg to stop: %s', e)
 
-        self._out_queue.put(b'')
+            self.ffmpeg = None
+            self._ffmpeg_terminated.set()
+            if self._on_exit:
+                self._on_exit()
+
+            self._out_queue.put(b'')
+
+    @staticmethod
+    def _kill_ffmpeg(ffmpeg):
+        try:
+            ffmpeg.kill()
+        except (AttributeError, ProcessLookupError):
+            pass
 
     def write(self, data: bytes):
         """
@@ -257,8 +283,7 @@ class AudioConverter(Thread, ABC):
         super().run()
         self._loop = get_or_create_event_loop()
         try:
-            self._ffmpeg_task = self._audio_proxy(timeout=1)
-            self._loop.run_until_complete(self._ffmpeg_task)
+            self._loop.run_until_complete(self._audio_proxy(timeout=1))
         except RuntimeError as e:
             self.logger.warning(e)
         except Exception as e:
@@ -269,27 +294,14 @@ class AudioConverter(Thread, ABC):
 
     def stop(self):
         """
-        Sets the stop event, kills the ffmpeg process and resets the context.
+        Sets the stop event and lets the converter loop terminate ffmpeg.
         """
         with self._stop_lock:
+            if self._closed:
+                return
+
+            self._closed = True
             self._should_stop.set()
-            if self._ffmpeg_task:
-                self._ffmpeg_task.close()
-                self._ffmpeg_task = None
-
-            try:
-                if self.ffmpeg and self.ffmpeg.returncode is None:
-                    self.ffmpeg.kill()
-            except ProcessLookupError:
-                pass
-
-            self.ffmpeg = None
-            self._loop = None
-
-        self._ffmpeg_terminated.set()
-
-        if self._on_exit:
-            self._on_exit()
 
     @property
     def should_stop(self) -> bool:

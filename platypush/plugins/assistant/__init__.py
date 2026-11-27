@@ -9,6 +9,7 @@ from platypush.context import get_bus, get_plugin
 from platypush.entities.assistants import Assistant
 from platypush.entities.managers.assistants import AssistantEntityManager
 from platypush.message.event import Event as AppEvent
+from platypush.message.response import Response
 from platypush.plugins import Plugin, action
 from platypush.utils import get_plugin_name_by_class
 
@@ -193,8 +194,13 @@ class AssistantPlugin(Plugin, AssistantEntityManager, ABC):
         )
 
         self._on_response_render_start(text, with_follow_on_turn=follow_up)
-        self._render_response(text)
-        self._on_response_render_end(with_follow_on_turn=follow_up)
+        try:
+            self._render_response(text)
+        except Exception as e:
+            follow_up = False
+            self.logger.exception('Error rendering assistant response: %s', e)
+        finally:
+            self._on_response_render_end(with_follow_on_turn=follow_up)
 
         if follow_up:
             self.start_conversation()
@@ -277,7 +283,11 @@ class AssistantPlugin(Plugin, AssistantEntityManager, ABC):
             )
             return
 
-        tts.say(text=text, **self.tts_plugin_args)
+        response = tts.say(text=text, **self.tts_plugin_args)
+        if isinstance(response, Response) and response.is_error():
+            raise RuntimeError(
+                'TTS rendering failed: ' + '; '.join(map(str, response.errors))
+            )
 
     def _on_response_render_end(self, with_follow_on_turn: bool = False):
         from platypush.message.event.assistant import ResponseEndEvent

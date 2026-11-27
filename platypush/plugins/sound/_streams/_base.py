@@ -107,6 +107,7 @@ class AudioThread(Thread, ABC):
         self._converter_timeout = converter_timeout or self._DEFAULT_CONVERTER_TIMEOUT
         self.audio_stream: Optional[_StreamType] = None
         self.stream_index: Optional[int] = None
+        self.error: Optional[BaseException] = None
         self.paused_changed = Event()
         self._converter_terminated = Event()
 
@@ -363,15 +364,24 @@ class AudioThread(Thread, ABC):
                 self.outfile, 'wb'
             ) as out_f, self._audio_generator():
                 self.main(converter=converter, out_f=out_f)
-        except queue.Empty:
+        except queue.Empty as e:
+            self.error = e
             self.logger.warning(
                 'Audio callback timeout for %s', self.__class__.__name__
             )
         except Exception as e:
+            self.error = e
             self.logger.warning('Unhandled sound on %s', self.__class__.__name__)
             self.logger.exception(e)
         finally:
-            self.notify_stop()
+            try:
+                self.notify_stop()
+            except Exception as e:
+                if self.error is None:
+                    self.error = e
+
+                self.logger.warning('Error while stopping %s', self.__class__.__name__)
+                self.logger.exception(e)
 
     @contextmanager
     def _audio_generator(self) -> Generator[Optional[Thread], None, None]:
@@ -404,11 +414,14 @@ class AudioThread(Thread, ABC):
         )
 
         self._converter.start()
-        yield self._converter
-
-        self._converter.stop()
-        self._converter.join(timeout=2)
-        self._converter = None
+        try:
+            yield self._converter
+        finally:
+            try:
+                self._converter.stop()
+            finally:
+                self._converter.join(timeout=2)
+                self._converter = None
 
     @contextmanager
     def _change_state(self, state: AudioState, event_type: Type[SoundEvent]):
@@ -423,9 +436,11 @@ class AudioThread(Thread, ABC):
             prev_state = self.state
             self.state = state
 
-        yield
-        if prev_state != state:
-            self._notify(event_type)
+        try:
+            yield
+        finally:
+            if prev_state != state:
+                self._notify(event_type)
 
     def _notify(self, event_type: Type[SoundEvent], **kwargs):
         """
