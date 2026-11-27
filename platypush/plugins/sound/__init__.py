@@ -245,6 +245,10 @@ class SoundPlugin(RunnablePlugin):
         player.start()
         if join:
             player.join()
+            if player.error:
+                raise RuntimeError(
+                    f'Audio playback failed: {player.error}'
+                ) from player.error
 
     @action
     def stream_recording(self, *args, **kwargs):

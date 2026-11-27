@@ -1,7 +1,7 @@
 import os
 import tempfile
 from contextlib import contextmanager
-from multiprocessing import Process
+from multiprocessing import Process, get_context
 from typing import Generator, Optional
 
 import requests
@@ -84,7 +84,9 @@ class TtsOpenaiPlugin(TtsPlugin):
             except KeyboardInterrupt:
                 pass
 
-        self._audio_proc = Process(target=proc_fn, name='openai-tts-response-processor')
+        self._audio_proc = get_context('fork').Process(
+            target=proc_fn, name='openai-tts-response-processor'
+        )
         self._audio_proc.start()
         return self._audio_proc
 
@@ -120,10 +122,11 @@ class TtsOpenaiPlugin(TtsPlugin):
         fifo_dir = tempfile.mkdtemp()
         fifo_path = os.path.join(fifo_dir, 'platypush-tts-openai-fifo')
         os.mkfifo(fifo_path)
-        yield fifo_path
-
-        os.unlink(fifo_path)
-        os.rmdir(fifo_dir)
+        try:
+            yield fifo_path
+        finally:
+            os.unlink(fifo_path)
+            os.rmdir(fifo_dir)
 
     @action
     def say(
@@ -161,6 +164,7 @@ class TtsOpenaiPlugin(TtsPlugin):
         finally:
             if response_processor:
                 response_processor.terminate()
+                response_processor.join(timeout=2)
 
     @action
     def stop(self):

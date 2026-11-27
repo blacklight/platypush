@@ -2,6 +2,7 @@ import urllib.parse
 from typing import Optional, Union
 
 from platypush.context import get_plugin
+from platypush.message.response import Response
 from platypush.plugins import Plugin, action
 
 
@@ -63,7 +64,11 @@ class TtsPlugin(Plugin):
             kwargs['device'] = output_device
         if output_volume is not None:
             kwargs['volume'] = output_volume
-        audio.play(resource, **{**self.player_args, **kwargs})
+        response = audio.play(resource, **{**self.player_args, **kwargs})
+        if isinstance(response, Response) and response.is_error():
+            raise RuntimeError(
+                'Audio playback failed: ' + '; '.join(map(str, response.errors))
+            )
 
     @action
     def say(
