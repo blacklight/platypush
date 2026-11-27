@@ -164,9 +164,16 @@ class TtsGooglePlugin(TtsPlugin):
             input=synthesis_input, voice=voice, audio_config=audio_config
         )
 
-        with tempfile.NamedTemporaryFile() as f:
+        with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as f:
             f.write(response.audio_content)
-            self._playback(f.name, **player_args)
+            tmp_path = f.name
+
+        try:
+            player_args['join'] = True
+            self._playback(tmp_path, **player_args)
+        finally:
+            if os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
 
 # vim:sw=4:ts=4:et:
