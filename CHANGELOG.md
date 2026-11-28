@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `assistant`: Add Silero VAD support with hysteresis/smoothing, adaptive
+  noise-floor gating and stateful ONNX inference, exposed as new voice
+  activity detection options on the OpenAI and Vosk assistants.
+  ([`c5e4347`](https://git.platypush.tech/platypush/platypush/commit/c5e4347f3979a75761232e45cc738bd0d1828060)).
+
+- `openwakeword`: Add `detection_threshold` and `patience_frames` detection
+  tuning options, requiring consecutive hits before triggering detection.
+  ([`80f504c`](https://git.platypush.tech/platypush/platypush/commit/80f504cd86c922f65436fb06c2d916a3f63c8614)).
+
+- `assistant.microwakeword`: Add a new hotword detection plugin based on
+  `pymicro-wakeword` models, releasing the audio device during assistant
+  conversations.
+  ([`7530d28`](https://git.platypush.tech/platypush/platypush/commit/7530d288ea34c182f516984a5bb512fb95818003)).
+
+- `light/tuya`: Detect and automatically fix rotated device local keys via
+  the Tuya cloud API when IoT credentials are configured, updating the
+  persisted configuration and warning when a device power cycle is likely
+  needed instead.
+  ([`8d5f830`](https://git.platypush.tech/platypush/platypush/commit/8d5f830bcf0bbfe637fe150776b77140a2056a6b)).
+
+### Fixed
+- `tplink`: Add a safer guard for the `_current_consumption` probe on older
+  devices whose `modules` attribute may be null.
+  ([`d17a0a7`](https://git.platypush.tech/platypush/platypush/commit/d17a0a7b1af6dea4631a794b42806b419b3001fa)).
+
+- `youtube`: Prevent duplicate feed pages by tracking rendered page tokens
+  and using `next_page_token` in Invidious feed responses.
+  ([`d868321`](https://git.platypush.tech/platypush/platypush/commit/d868321fbf70f40d27194b23b8980667bb1f5afe)).
+
+- `light/tuya`: Add poll backoff for unreachable devices, skipping polling
+  until the exponential backoff window elapses.
+  ([`eb6455e`](https://git.platypush.tech/platypush/platypush/commit/eb6455ea5fce8bf68a06f5cd8cd0ea76848b900e)).
+
+- `sound`/`tts`/`assistant`: Propagate playback and TTS errors instead of
+  failing silently, and harden cleanup of ffmpeg proxies, converter threads,
+  FIFOs and OpenAI TTS processes.
+  ([`30bc7cf`](https://git.platypush.tech/platypush/platypush/commit/30bc7cff522a99c1af3ec4ff84df64276da8f2f9)).
+
+- `tts.google`: Ensure the temporary mp3 file persists during playback and
+  is only removed after playback completes.
+  ([`f2735b4`](https://git.platypush.tech/platypush/platypush/commit/f2735b4df04e46722bc78a7ed039ff4c6ceec5b6)).
+
+### Changed
+- `tts.mimic3`: Add a documentation warning about the maintenance status of
+  Mimic3 following the Mycroft shutdown.
+  ([`ece2b6b`](https://git.platypush.tech/platypush/platypush/commit/ece2b6b444ead9065327137f6b58da914916f8f3)).
+
 ## 1.3.40
 
 ### Added
