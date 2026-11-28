@@ -17,6 +17,14 @@ class TtsMimic3Plugin(TtsPlugin):
     <https://github.com/MycroftAI/mimic3>`_ provided by `Mycroft
     <https://mycroft.ai/>`_ as a text-to-speech engine.
 
+    .. warning::
+
+        Mycroft AI was dissolved in early 2024, and Mimic3 is no longer
+        actively maintained. See the archived `Mycroft CEO update
+        <https://web.archive.org/web/20230822232437/https://mycroft.ai/blog/update-from-the-ceo-part-1/>`_
+        and the `community confirmation
+        <https://community.openconversational.ai/t/mark-ii-shipment-status-in-2024/14571/3>`_.
+
     The easiest way to deploy a Mimic3 instance is probably via Docker:
 
     .. code-block:: bash
