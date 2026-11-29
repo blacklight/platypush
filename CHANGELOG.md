@@ -45,6 +45,20 @@
   is only removed after playback completes.
   ([`f2735b4`](https://git.platypush.tech/platypush/platypush/commit/f2735b4df04e46722bc78a7ed039ff4c6ceec5b6)).
 
+- `db`: Replace `eval`-based query conditions with indexed SQLAlchemy column
+  lookup, with values bound as query parameters.
+  ([`2dae397`](https://git.platypush.tech/platypush/platypush/commit/2dae397bdccefab6908dcba378ad784984c6a974)).
+
+- `http`: Prevent reflected XSS in the Tidal login and logo routes by
+  validating parameters, escaping rendered URLs and adding restrictive
+  response headers.
+  ([`bccae0b`](https://git.platypush.tech/platypush/platypush/commit/bccae0b3e9823590d82e92a9909992b28914490f)).
+
+- `media`: Protect media streaming endpoints with per-media capability
+  tokens, requiring authentication for registration, listing and mutation
+  while preserving tokenized unauthenticated playback for external players.
+  ([`92c6d6c`](https://git.platypush.tech/platypush/platypush/commit/92c6d6cceff6fb0d445ec3bb4c95160e8b1c2306)).
+
 ### Changed
 - `tts.mimic3`: Add a documentation warning about the maintenance status of
   Mimic3 following the Mycroft shutdown.
