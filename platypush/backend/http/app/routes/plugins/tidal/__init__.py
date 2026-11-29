@@ -1,4 +1,5 @@
-from urllib.parse import unquote_plus
+from html import escape
+from urllib.parse import unquote_plus, urlparse
 
 from flask import abort, request, Blueprint, Response
 
@@ -7,6 +8,16 @@ from platypush.context import get_bus
 from platypush.message.event.custom import CustomEvent
 
 tidal = Blueprint('tidal', __name__, template_folder=template_folder)
+
+
+def _html_response(body: str) -> Response:
+    response = Response(body, mimetype='text/html')
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'none'; base-uri 'none'; form-action 'self'"
+    )
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
 
 # Declare routes list
 __routes__ = [
@@ -29,7 +40,7 @@ def login_page():
         url = unquote_plus(url)
         get_bus().post(CustomEvent('tidal/login_callback', url=url))
 
-        return Response(
+        return _html_response(
             """
             <html>
                 <head>
@@ -41,15 +52,19 @@ def login_page():
                     <p>Login information received. You can now close this page.</p>
                 </body>
             </html>
-            """,
-            mimetype='text/html',
+            """
         )
 
     url = request.args.get('url')
     if not url:
         abort(400, 'Expected "url" parameter')
 
-    return Response(
+    parsed_url = urlparse(url)
+    if parsed_url.scheme not in {'http', 'https'} or not parsed_url.netloc:
+        abort(400, 'Expected an HTTP(S) URL')
+
+    escaped_url = escape(url, quote=True)
+    return _html_response(
         f"""
         <html>
             <head>
@@ -59,7 +74,7 @@ def login_page():
             <body>
                 <h1>Tidal Login</h1>
                 <p>Please click the link below to login to Tidal:</p>
-                <p><a href="{url}" target="_blank">{url}</a></p>
+                <p><a href="{escaped_url}" target="_blank">{escaped_url}</a></p>
                 <p>After logging in, please copy the URL you were redirected to and
                 paste it into the text box below:</p>
                 <form action="/tidal/login" method="POST">
@@ -68,6 +83,5 @@ def login_page():
                 </form>
             </body>
         </html>
-        """,
-        mimetype='text/html',
+        """
     )

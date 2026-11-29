@@ -1,11 +1,37 @@
 from dataclasses import dataclass
 import math
+import re
 from typing import Tuple
 
-from flask import Blueprint, make_response, request
-
+from flask import Blueprint, abort, make_response, request
 
 logo = Blueprint('logo', __name__)
+
+_COLOR_RE = re.compile(
+    r'(?:[A-Za-z][A-Za-z0-9-]{0,63}'
+    r'|#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})'
+    r'|(?:rgb|rgba|hsl|hsla)\([\d\s.,%+\-]{1,80}\))'
+)
+
+
+def _get_color_arg(name: str, default: str) -> str:
+    value = request.args.get(name, default)
+    if len(value) > 128 or not _COLOR_RE.fullmatch(value):
+        abort(400, f'Invalid "{name}" color')
+
+    return value
+
+
+def _get_size_arg() -> int:
+    try:
+        size = int(request.args.get("size", 256))
+        if not 1 <= size <= 4096:
+            raise ValueError('Size outside the supported range')
+    except (TypeError, ValueError):
+        abort(400, 'Invalid "size" parameter')
+
+    return size
+
 
 # Declare routes list
 __routes__ = [
@@ -159,9 +185,9 @@ def logo_path():
         - ``fg``: Foreground color (default: "currentColor")
 
     """
-    size = request.args.get("size", 256)
-    bg = request.args.get("bg", "none")
-    fg = request.args.get("fg", "currentColor")
+    size = _get_size_arg()
+    bg = _get_color_arg("bg", "none")
+    fg = _get_color_arg("fg", "currentColor")
     svg = template_start.format(
         width=size,
         height=size,
@@ -178,7 +204,13 @@ def logo_path():
     svg += template_end
 
     rs = make_response(svg)
-    rs.headers.update({"Content-Type": "image/svg+xml"})
+    rs.headers.update(
+        {
+            "Content-Type": "image/svg+xml",
+            "Content-Security-Policy": "default-src 'none'; base-uri 'none'",
+            "X-Content-Type-Options": "nosniff",
+        }
+    )
     return rs
 
 
