@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+This is a minor patch release that fixes a build (CI/CD) issue.
+
 ## 1.4.0
 
 ### Added
