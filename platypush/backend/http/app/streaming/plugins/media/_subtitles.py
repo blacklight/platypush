@@ -5,6 +5,8 @@ from tornado.web import stream_request_body
 from platypush.backend.http.app.streaming import StreamingRoute
 from platypush.backend.http.app.utils.bus import send_request
 
+from ._access import validate_media_access_token
+from ._register import get_media_subtitles_url
 from ._registry import load_media_map
 
 
@@ -22,7 +24,7 @@ class MediaSubtitlesRoute(StreamingRoute):
 
     @property
     def auth_required(self) -> bool:
-        return False
+        return self.request.method in {'POST', 'DELETE'}
 
     def get(self, media_id: str):
         """
@@ -60,6 +62,7 @@ class MediaSubtitlesRoute(StreamingRoute):
         if not media_hndl:
             raise FileNotFoundError(f'{media_id} is not a registered media_id')
 
+        validate_media_access_token(media_hndl, self.get_argument('token', None))
         if not media_hndl.subtitles:
             raise FileNotFoundError(f'{media_id} has no subtitles')
 
@@ -137,5 +140,5 @@ class MediaSubtitlesRoute(StreamingRoute):
         media_hndl.set_subtitles(subfile)
         return {
             'filename': subfile,
-            'url': f'/media/subtitles/{media_id}.vtt',
+            'url': get_media_subtitles_url(media_id, media_hndl.access_token),
         }

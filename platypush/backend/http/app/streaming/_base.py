@@ -31,7 +31,6 @@ class StreamingRoute(RequestHandler, PubSubMixin, ABC):
             auth_status = get_auth_status(self.request)
             if auth_status != UserAuthStatus.OK:
                 self.send_error(auth_status.value.code, error=auth_status.value.message)
-                self.finish()
                 return
 
         self.logger.info(
@@ -131,6 +130,8 @@ class StreamingRoute(RequestHandler, PubSubMixin, ABC):
         """
         if isinstance(e, FileNotFoundError):
             self.set_status(404, str(e))
+        elif isinstance(e, PermissionError):
+            self.set_status(403, str(e))
         elif isinstance(e, NotImplementedError):
             self.set_status(422, str(e))
         else:
