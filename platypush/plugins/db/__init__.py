@@ -89,11 +89,12 @@ class DbPlugin(Plugin):
         return self.engine
 
     @staticmethod
-    def _build_condition(table, column, value):  # pylint: disable=unused-argument
+    def _build_condition(table, column, value):
+        # The value is bound by SQLAlchemy, never pasted into code, so quotes in it stay part of the value.
         if isinstance(value, str) or not isinstance(value, (int, float)):
-            value = f"'{value}'"
+            value = str(value)
 
-        return eval(f'table.c.{column}=={value}')  # pylint: disable=eval-used
+        return table.c[column] == value
 
     @action
     def execute(self, statement, *args, engine=None, **kwargs):
