@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 ### Added
 - `assistant`: Add Silero VAD support with hysteresis/smoothing, adaptive
