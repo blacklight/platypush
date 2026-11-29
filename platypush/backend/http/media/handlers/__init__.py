@@ -23,6 +23,7 @@ class MediaHandler(JSONAble, ABC):
         name: Optional[str] = None,
         url: Optional[str] = None,
         subtitles: Optional[str] = None,
+        access_token: Optional[str] = None,
         **__,
     ):
         matched_handlers = [
@@ -42,6 +43,7 @@ class MediaHandler(JSONAble, ABC):
         self.url = url
         self.mime_type = mime_type
         self.subtitles = subtitles
+        self.access_token = access_token
         self.content_length = 0
         self._matched_handler = matched_handlers[0]
 
@@ -92,6 +94,7 @@ class MediaHandler(JSONAble, ABC):
             'mime_type',
             'url',
             'subtitles',
+            'access_token',
             'prefix_handlers',
             'media_id',
         ]:

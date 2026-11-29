@@ -843,7 +843,15 @@ class MediaPlugin(RunnablePlugin, ABC):
         """
         Starts streaming local media over the specified HTTP port.
         The stream will be available to HTTP clients on
-        `http://{this-ip}:{http_backend_port}/media/<media_id>`
+        `http://{this-ip}:{http_backend_port}/media/<media_id>?token=<access_token>`.
+
+        The access token is generated when the media is registered, and it is
+        included in the returned URL. Media and subtitle streams can be
+        accessed without login when the full URL is known, so external players
+        don't need to support Platypush authentication. Treat these URLs as
+        capabilities and avoid sharing them with untrusted parties.
+        Registration, unregistration and media listing still require
+        authentication.
 
         :param media: Media to stream
         :param subtitles: Path or URL to the subtitles track to be used
@@ -857,7 +865,7 @@ class MediaPlugin(RunnablePlugin, ABC):
                 "id": "0123456abcdef.mp4",
                 "source": "file:///mnt/media/movies/movie.mp4",
                 "mime_type": "video/mp4",
-                "url": "http://192.168.1.2:8008/media/0123456abcdef.mp4"
+                "url": "http://192.168.1.2:8008/media/0123456abcdef.mp4?token=0123456abcdef"
             }
 
         """
@@ -872,16 +880,24 @@ class MediaPlugin(RunnablePlugin, ABC):
                 f'Unable to stream {media}: HTTP backend not configured'
             )
 
-        self.logger.info('Starting streaming %s', media)
-        response = requests.put(
-            f'{http.local_base_url}/media' + ('?download' if download else ''),
-            json={'source': media, 'subtitles': subtitles},
-            timeout=300,
+        from platypush.backend.http.app.streaming.plugins.media._register import (
+            get_media_subtitles_url,
+            register_media,
         )
 
-        if not response.ok:
-            raise AssertionError(response.text or response.reason)
-        return response.json()
+        self.logger.info('Starting streaming %s', media)
+        media_hndl = register_media(media, subtitles)
+        ret = media_hndl.to_json()
+
+        if download and ret.get('url'):
+            ret['url'] += '&download' if '?' in ret['url'] else '?download'
+
+        if media_hndl.subtitles:
+            ret['subtitles_url'] = get_media_subtitles_url(
+                media_hndl.media_id, media_hndl.access_token
+            )
+
+        return ret
 
     @action
     def stop_streaming(self, media_id: str):
@@ -891,13 +907,11 @@ class MediaPlugin(RunnablePlugin, ABC):
                 f'Unable to stop streaming {media_id}: HTTP backend not configured'
             )
 
-        response = requests.delete(
-            f'{http.local_base_url}/media/{media_id}', timeout=30
+        from platypush.backend.http.app.streaming.plugins.media._unregister import (
+            unregister_media,
         )
 
-        if not response.ok:
-            raise AssertionError(response.text or response.reason)
-        return response.json()
+        return unregister_media(media_id).to_json()
 
     @action
     def get_info(self, resource: str):

@@ -1,6 +1,7 @@
 import functools
 import mimetypes
 import os
+from urllib.parse import urlsplit, urlunsplit
 
 from platypush.utils import get_mime_type
 
@@ -40,8 +41,19 @@ class FileHandler(MediaHandler):
             )
 
         self.extension = mimetypes.guess_extension(self.mime_type)
-        if self.url and self.extension and not self.url.endswith(self.extension):
-            self.url += self.extension
+        if self.url and self.extension:
+            url_parts = urlsplit(self.url)
+            if not url_parts.path.endswith(self.extension):
+                self.url = urlunsplit(
+                    (
+                        url_parts.scheme,
+                        url_parts.netloc,
+                        url_parts.path + self.extension,
+                        url_parts.query,
+                        url_parts.fragment,
+                    )
+                )
+
         self.content_length = os.path.getsize(self.path)
 
     def get_data(self, from_bytes=None, to_bytes=None, chunk_size=None):

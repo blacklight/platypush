@@ -5,8 +5,9 @@ from tornado.web import stream_request_body
 
 from platypush.backend.http.app.streaming import StreamingRoute
 
+from ._access import validate_media_access_token
 from ._constants import STREAMING_BLOCK_SIZE, STREAMING_CHUNK_SIZE
-from ._register import register_media
+from ._register import get_media_subtitles_url, register_media
 from ._registry import load_media_map
 from ._unregister import unregister_media
 
@@ -27,9 +28,19 @@ class MediaStreamRoute(StreamingRoute):
     def path(cls) -> str:
         return r"^/media/?([a-zA-Z0-9_.]+)?$"
 
+    @staticmethod
+    def _strip_extension(media_id: str) -> str:
+        parts = media_id.split('.')
+        return '.'.join(parts[:-1]) if len(parts) > 1 else media_id
+
     @property
     def auth_required(self) -> bool:
-        return False
+        if self.request.method in {'PUT', 'DELETE'}:
+            return True
+
+        return (
+            self.request.method == 'GET' and self.request.path.rstrip('/') == '/media'
+        )
 
     def get(self, media_id: Optional[str] = None):
         """
@@ -42,9 +53,7 @@ class MediaStreamRoute(StreamingRoute):
             self.get_media()
             return
 
-        # Strip the extension
-        media_id = '.'.join(media_id.split('.')[:-1])
-
+        media_id = self._strip_extension(media_id)
         try:
             self.stream_media(media_id)
         except Exception as e:
@@ -59,9 +68,7 @@ class MediaStreamRoute(StreamingRoute):
             self.finish()
             return
 
-        # Strip the extension
-        media_id = '.'.join(media_id.split('.')[:-1])
-
+        media_id = self._strip_extension(media_id)
         try:
             self.stream_media(media_id, head=True)
         except Exception as e:
@@ -80,8 +87,11 @@ class MediaStreamRoute(StreamingRoute):
         """
         Removes the given media_id from the map of streaming media.
         """
+        if media_id:
+            media_id = self._strip_extension(media_id)
+
         media_info = unregister_media(media_id)
-        self.write(json.dumps(media_info))
+        self.write(media_info.to_json())
 
     def data_received(self, chunk: bytes):
         self._body += chunk
@@ -103,7 +113,9 @@ class MediaStreamRoute(StreamingRoute):
         media_hndl = register_media(source, subtitles)
         ret = media_hndl.to_json()
         if media_hndl.subtitles:
-            ret['subtitles_url'] = f'/media/subtitles/{media_hndl.media_id}.vtt'
+            ret['subtitles_url'] = get_media_subtitles_url(
+                media_hndl.media_id, media_hndl.access_token
+            )
 
         self.write(json.dumps(ret))
 
@@ -122,6 +134,7 @@ class MediaStreamRoute(StreamingRoute):
         if not media_hndl:
             raise FileNotFoundError(f'{media_id} is not a registered media_id')
 
+        validate_media_access_token(media_hndl, self.get_argument('token', None))
         range_hdr = self.request.headers.get('Range')
         content_length = media_hndl.content_length
 
