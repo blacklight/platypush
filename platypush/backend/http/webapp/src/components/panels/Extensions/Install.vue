@@ -142,7 +142,7 @@ export default {
         this.installDone = true
         this.notify({
           title: `Extension installed`,
-          html: `Extension <b>${this.extension.name}</b> installed successfully`,
+          html: `Extension <b>${this.escapeHTML(this.extension.name)}</b> installed successfully`,
           image: {
             iconClass: 'fas fa-check',
           },

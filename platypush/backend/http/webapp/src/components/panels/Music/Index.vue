@@ -368,7 +368,7 @@ export default {
         return
 
       this.notify({
-        html: `<b>${event.track?.artist}</b><br>${event.track?.title}`,
+        html: `<b>${this.escapeHTML(event.track?.artist)}</b><br>${this.escapeHTML(event.track?.title)}`,
         image: {
           iconClass: 'fa fa-play',
         },

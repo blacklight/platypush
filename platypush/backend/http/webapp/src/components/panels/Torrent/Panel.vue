@@ -128,7 +128,7 @@ export default {
     onTorrentStart(torrent) {
       this.onTorrentUpdate(torrent)
       this.notify({
-        html: `Torrent download started: <b>${torrent.name}</b>`,
+        html: `Torrent download started: <b>${this.escapeHTML(torrent.name)}</b>`,
         image: {
           icon: 'play',
         }
@@ -138,7 +138,7 @@ export default {
     onTorrentResume(torrent) {
       this.onTorrentUpdate(torrent)
       this.notify({
-        html: `Torrent download resumed: <b>${torrent.name}</b>`,
+        html: `Torrent download resumed: <b>${this.escapeHTML(torrent.name)}</b>`,
         image: {
           icon: 'play',
         }
@@ -148,7 +148,7 @@ export default {
     onTorrentPause(torrent) {
       this.onTorrentUpdate(torrent)
       this.notify({
-        html: `Torrent download paused: <b>${torrent.name}</b>`,
+        html: `Torrent download paused: <b>${this.escapeHTML(torrent.name)}</b>`,
         image: {
           icon: 'pause',
         }
@@ -160,7 +160,7 @@ export default {
       this.transfers[this.torrentId(torrent)].finish_date = new Date().toISOString()
       this.transfers[this.torrentId(torrent)].progress = 100
       this.notify({
-        html: `Torrent download completed: <b>${torrent.name}</b>`,
+        html: `Torrent download completed: <b>${this.escapeHTML(torrent.name)}</b>`,
         image: {
           icon: 'check',
         }

@@ -765,7 +765,7 @@ export default {
       this.downloads[event.path] = event
       this.notify({
         title: 'Media download started',
-        html: `Saving <b>${event.resource}</b> to <b>${event.path}</b>`,
+        html: `Saving <b>${this.escapeHTML(event.resource)}</b> to <b>${this.escapeHTML(event.path)}</b>`,
         image: {
           iconClass: 'fa fa-download',
         }
@@ -778,7 +778,7 @@ export default {
 
       this.notify({
         title: 'Media download completed',
-        html: `Saved <b>${event.resource}</b> to <b>${event.path}</b>`,
+        html: `Saved <b>${this.escapeHTML(event.resource)}</b> to <b>${this.escapeHTML(event.path)}</b>`,
         image: {
           iconClass: 'fa fa-check',
         }
@@ -789,7 +789,7 @@ export default {
       this.downloads[event.path] = event
       this.notify({
         title: 'Media download error',
-        html: `Error downloading ${event.resource}: <b>${event.error}</b>`,
+        html: `Error downloading ${this.escapeHTML(event.resource)}: <b>${this.escapeHTML(event.error)}</b>`,
         error: true,
         image: {
           iconClass: 'fa fa-exclamation-triangle',
@@ -801,7 +801,7 @@ export default {
       this.downloads[event.path] = event
       this.notify({
         title: 'Media download cancelled',
-        html: `Cancelled download of <b>${event.resource}</b>`,
+        html: `Cancelled download of <b>${this.escapeHTML(event.resource)}</b>`,
         image: {
           iconClass: 'fa fa-times',
         }
@@ -812,7 +812,7 @@ export default {
       this.downloads[event.path] = event
       this.notify({
         title: 'Media download paused',
-        html: `Paused download of <b>${event.resource}</b>`,
+        html: `Paused download of <b>${this.escapeHTML(event.resource)}</b>`,
         image: {
           iconClass: 'fa fa-pause',
         }
@@ -823,7 +823,7 @@ export default {
       this.downloads[event.path] = event
       this.notify({
         title: 'Media download resumed',
-        html: `Resumed download of <b>${event.resource}</b>`,
+        html: `Resumed download of <b>${this.escapeHTML(event.resource)}</b>`,
         image: {
           iconClass: 'fa fa-play',
         }

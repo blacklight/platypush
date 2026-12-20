@@ -229,8 +229,8 @@ export default {
 
     showNewTrackNotification() {
       this.notify({
-        html: '<b>' + (this.track.artist || '[No Artist]') + '</b><br>' +
-            (this.track.title || '[No Title]'),
+        html: '<b>' + this.escapeHTML(this.track.artist || '[No Artist]') + '</b><br>' +
+            this.escapeHTML(this.track.title || '[No Title]'),
         image: {
           icon: 'play',
         }
