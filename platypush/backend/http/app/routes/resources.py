@@ -1,5 +1,4 @@
 import os
-import re
 
 from flask import Blueprint, abort, send_from_directory
 
@@ -30,7 +29,7 @@ __routes__ = [
 def resources_path(path):
     """Custom static resources"""
     path_tokens = path.split('/')
-    http_conf = Config.get('backend.http')
+    http_conf = Config.get('backend.http') or {}
     resource_dirs = http_conf.get('resource_dirs', {})
 
     while path_tokens:
@@ -42,28 +41,18 @@ def resources_path(path):
         # Requested resource not found in the allowed resource_dirs
         abort(404)
 
-    base_path = '/'.join(path_tokens)
-    real_base_path = os.path.abspath(os.path.expanduser(resource_dirs[base_path]))
-    real_path = real_base_path
+    base_name = '/'.join(path_tokens)
+    base_dir = os.path.realpath(os.path.expanduser(resource_dirs[base_name]))
+    rel_path = path[len(base_name) :].lstrip('/')
+    # Resolve the full requested path (including any '..' components and symlinks)
+    # before checking that it's still within the exposed directory
+    real_path = os.path.realpath(os.path.join(base_dir, rel_path))
 
-    file_path = [
-        s
-        for s in re.sub(
-            r'^{}(.*)$'.format(base_path), '\\1', path  # lgtm [py/regex-injection]
-        ).split('/')
-        if s
-    ]
-
-    for p in file_path[:-1]:
-        real_path += os.sep + p
-        file_path.pop(0)
-
-    file_path = file_path.pop(0)
-    if not real_path.startswith(real_base_path):
+    if os.path.commonpath([base_dir, real_path]) != base_dir:
         # Directory climbing attempt
         abort(404)
 
-    return send_from_directory(real_path, file_path)
+    return send_from_directory(base_dir, os.path.relpath(real_path, base_dir))
 
 
 @favicon.route('/favicon.ico', methods=['GET'])
