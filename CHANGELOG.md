@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `http`: Block path traversal in the `/resources/<name>` route by resolving
+  the full requested path and verifying containment against the exposed base
+  directory, preventing unauthenticated reads of arbitrary files accessible
+  to the process.
+  ([`6909191`](https://git.platypush.tech/platypush/platypush/commit/6909191220f949e8965d0577ecfc37ceb9e6ba9c)).
+
+- `webapp`: Escape user-controlled data such as track metadata, torrent names
+  and media-download event fields in notification HTML, preventing script
+  execution in the logged-in panel through `v-html` rendering.
+  ([`4b234a6`](https://git.platypush.tech/platypush/platypush/commit/4b234a653b38d452e2397abfd6d58b3826fae454)).
+
 ## 1.4.1
 
 ### Fixed
