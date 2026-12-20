@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
 
 ### Fixed
 - `http`: Block path traversal in the `/resources/<name>` route by resolving
